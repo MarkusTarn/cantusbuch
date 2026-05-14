@@ -72,6 +72,9 @@ The project has now been upgraded from Expo SDK 48 to Expo SDK 55 using the mana
 - Skipped push-token registration on web to avoid browser alerts.
 - Added Expo ESLint, TypeScript, and Jest Expo foundation tooling.
 - Moved song filtering/categories and the songs hook into typed `src/features/songs` modules.
+- Moved song screens, root navigation, notifications, shared empty state UI, and theme hook into `src/`.
+- Added empty-state handling for song list filters with no matches.
+- Added a not-found state for unknown song slugs.
 
 ## Still In Development / Incomplete
 
@@ -227,6 +230,7 @@ Native-device notes:
 - `npm run web` started Metro successfully after the `App.tsx` rename.
 - Web bundle compiled successfully.
 - Playwright screenshot smoke test rendered the song list at `http://localhost:8081`.
+- Playwright screenshot smoke test verified the unknown-song fallback at `http://localhost:8081/not-a-real-song`.
 
 ## Actionable Finish Tasklist
 
@@ -250,9 +254,9 @@ Status legend: `Done`, `Ready`, `Blocked`, `Later`.
 | Done | Fix first-run favourites initialization. | Fresh install/storage reset marks official songs as favourites without needing an app restart. |
 | Done | Extract song filtering into testable logic. | Search, category, chord, and favourites filtering are covered by unit tests. |
 | Done | Harden `useSongs`. | Hook has no debug logs, handles missing/corrupt AsyncStorage data, and does not depend on stale `songs` state when favourites change. |
-| Ready | Add empty states. | Search/category combinations with no matches show a clear empty state instead of a blank list. |
-| Ready | Fix detail route failure cases. | Opening an unknown slug shows a fallback/not-found state instead of destructuring `undefined`. |
-| Ready | Refactor to a feature-oriented `src/` structure. | `App.tsx` is thin, song logic lives under `src/features/songs`, notification logic is isolated, and lint/check still pass. |
+| Done | Add empty states. | Search/category combinations with no matches show a clear empty state instead of a blank list. |
+| Done | Fix detail route failure cases. | Opening an unknown slug shows a fallback/not-found state instead of destructuring `undefined`. |
+| Done | Refactor to a feature-oriented `src/` structure. | `App.tsx` is thin, song logic lives under `src/features/songs`, notification logic is isolated, and lint/check still pass. |
 
 ### Product Decisions
 
