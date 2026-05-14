@@ -1,37 +1,26 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback } from 'react';
 import {
 	View,
 	Text,
 	StyleSheet,
 	TouchableOpacity,
-	FlatList,
-	TextInput,
-	ToastAndroid,
 	ScrollView,
-	Platform,
-	Alert,
 } from 'react-native';
 
 import * as Notifications from 'expo-notifications';
 import { useFonts } from 'expo-font';
 import { Poppins_500Medium, Poppins_600SemiBold } from '@expo-google-fonts/poppins';
 import { Inter_600SemiBold } from '@expo-google-fonts/inter';
-// import songData from '../songs.json';
-import useSongs from '../hooks/useSongs'
+import useSongs from '../src/features/songs/useSongs'
 
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons'
+import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 
 import * as SplashScreen from 'expo-splash-screen';
-
-// SplashScreen.preventAutoHideAsync();
-
-
-import { WebView } from 'react-native-webview';
 
 const SongItem = ({ navigation, route }) => {
 	const { getSongData, toggleFavourite } = useSongs()
 	const { slug } = route.params
-	const { title, author, lyrics, chords, bookmarked } = getSongData(slug)
+	const { title, author, lyrics, bookmarked } = getSongData(slug)
 	navigation.setOptions({
 		title: '',
 		// headerTintColor: '#16324F',
@@ -71,11 +60,6 @@ const SongItem = ({ navigation, route }) => {
 	if (!fontsLoaded) return null;
 
 	return (
-		// <WebView
-		// 	// style={styles.container}
-		// 	originWhitelist={['*']}
-		// 	source={{ html: '<h1><center>Hello world</center></h1>' }}
-		// />
 		<ScrollView style={styles.container} onLayout={onLayoutRootView}>
 			<Text style={styles.title}>{title}</Text>
 			{author && <Text style={styles.author}>{author}</Text>}

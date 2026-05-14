@@ -3,57 +3,27 @@ import {
 	ActionSheetIOS,
 	View,
 	Text,
-	StyleSheet,
 	TouchableOpacity,
 	FlatList,
 	TextInput,
-	ToastAndroid,
 	Platform,
-	Alert,
 } from 'react-native';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { useFonts } from 'expo-font';
 import { Inter_600SemiBold } from '@expo-google-fonts/inter';
 import { Picker } from '@react-native-picker/picker';
 import * as SplashScreen from 'expo-splash-screen';
 
-// import songData from '../songs.json';
-import useSongs from '../hooks/useSongs';
+import { songCategories } from '../src/features/songs/songCategories';
+import { filterSongs } from '../src/features/songs/songFilters';
+import useSongs from '../src/features/songs/useSongs';
 import useTheme from '../hooks/useTheme';
-
-const categories = [
-	{ label: "Kõik laulud", value: "kõik" },
-	{ label: "Ametlikud laulud", value: "ametlikud-laulud" },
-	{ label: "Hümnid", value: "hümnid" },
-	{ label: "Eestikeelsed laulud", value: "eestikeelsed-laulud" },
-	{ label: "Võõrkeelsed laulud", value: "võõrkeelsed-laulud" },
-	{ label: "Jõulu- ja kirikulaulud", value: "jõulu--ja-kirikulaulud" },
-	{ label: "Akordidega", value: "akordidega" },
-	{ label: "Lemmikud", value: "lemmikud" },
-]
-
-// const theme = {
-// 	palette: {
-// 		background: '#F2F5FA',
-// 	},
-// 	spacing: {
-// 		spacing: '8px',
-// 		fontSize: 1,
-// 		radius: '5px',
-// 	},
-// 	shadow: {
-// 		outset: '-1px -1px 3px #FFFFFF, 1.5px 1.5px 3px rgba(174, 174, 192, 0.4)',
-// 		inset: '4px 4px 8px rgba(255, 255, 255, 0.75), inset 2px 2px 8px #BDC3C7'
-// 	}
-// }
-
 
 const SongList = ({ navigation }) => {
 	const [search, setSearch] = useState('');
-	// const [songs, setSongs] = useState(songData);
 	const [category, setCategory] = useState('kõik');
 	const { songs } = useSongs();
-	const { theme: { palette, sizing, shadows } } = useTheme();
+	const { theme: { palette, sizing } } = useTheme();
 
 	navigation.setOptions({
 		headerShown: false,
@@ -68,28 +38,12 @@ const SongList = ({ navigation }) => {
 
 	if (!fontsLoaded) return null;
 
-	const filteredSongs = songs.filter((song) =>
-		song.title.toLowerCase().includes(search.toLowerCase()) || song.lyrics.toLowerCase().includes(search.toLowerCase())
-	).filter((song) => {
-		if (category === 'kõik') return true;
-		else if (category === 'lemmikud') return song.bookmarked;
-		else if (category === 'akordidega') return song.chords;
-		else return song.category === category;
-	});
+	const filteredSongs = filterSongs(songs, search, category);
 
 	const openCategoryPicker = () => {
-		if (Platform.OS === 'android') {
-			<Picker
-				selectedValue={category}
-				onValueChange={(itemValue) => setCategory(itemValue)}
-				style={styles.picker}
-			// mode={'dropdown'}
-			>
-				{categories.map(({ label, value }) => <Picker.Item key={value} label={label} value={value} />)}
-			</Picker>
-		} else {
-			ActionSheetIOS.showActionSheetWithOptions({ cancelButtonIndex: 0, options: categories.map(({ label }) => label) }, buttonIndex => {
-				setCategory(categories[buttonIndex].value)
+		if (Platform.OS === 'ios') {
+			ActionSheetIOS.showActionSheetWithOptions({ cancelButtonIndex: 0, options: songCategories.map(({ label }) => label) }, buttonIndex => {
+				setCategory(songCategories[buttonIndex].value)
 			})
 		}
 	}
@@ -114,7 +68,7 @@ const SongList = ({ navigation }) => {
 	);
 
 	return (
-		<View style={{ paddingTop: sizing.spacing(7), flex: 1, backgroundColor: palette.background }}>
+		<View style={{ paddingTop: sizing.spacing(7), flex: 1, backgroundColor: palette.background }} onLayout={onLayoutRootView}>
 			<View style={{ paddingVertical: sizing.spacing(1), paddingHorizontal: sizing.spacing(2), display: 'flex', flexDirection: 'column', gap: sizing.spacing(2) }}>
 				<View style={{
 					paddingVertical: sizing.spacing(1),
@@ -144,23 +98,32 @@ const SongList = ({ navigation }) => {
 				</View>
 
 				<View style={{ display: 'flex', flexDirection: 'row', justifyContent: 'space-between', }}>
-					<TouchableOpacity
-						onPress={openCategoryPicker}
-						color={palette.primary}
-						style={{
-							// width: 40,
-							height: 40,
-							color: palette.primary,
-							display: 'flex',
-							flexDirection: 'row',
-							justifyContent: 'space-between',
-							alignItems: 'center',
-							gap: 16,
-						}}
-					>
-						<Text style={{ color: palette.primary, fontSize: sizing.fontSize(20) }}>{categories.find(({ value }) => value === category).label}</Text>
-						<Icon name="arrow-expand-vertical" color={palette.primary} size={24} />
-					</TouchableOpacity>
+					{Platform.OS === 'ios' ? (
+						<TouchableOpacity
+							onPress={openCategoryPicker}
+							color={palette.primary}
+							style={{
+								height: 40,
+								color: palette.primary,
+								display: 'flex',
+								flexDirection: 'row',
+								justifyContent: 'space-between',
+								alignItems: 'center',
+								gap: 16,
+							}}
+						>
+							<Text style={{ color: palette.primary, fontSize: sizing.fontSize(20) }}>{songCategories.find(({ value }) => value === category).label}</Text>
+							<Icon name="arrow-expand-vertical" color={palette.primary} size={24} />
+						</TouchableOpacity>
+					) : (
+						<Picker
+							selectedValue={category}
+							onValueChange={(itemValue) => setCategory(itemValue)}
+							style={{ flex: 1, color: palette.primary }}
+						>
+							{songCategories.map(({ label, value }) => <Picker.Item key={value} label={label} value={value} />)}
+						</Picker>
+					)}
 					<TouchableOpacity
 						style={{
 							width: 40,

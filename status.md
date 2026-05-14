@@ -1,22 +1,26 @@
 # Cantusbuch Project Status
 
-Last reviewed: 2026-05-14
+Last reviewed: 2026-05-15
 
 ## Summary
 
 Cantusbuch is an Expo / React Native songbook app. It loads a static song catalog from `assets/songs.json`, shows searchable and filterable song lists, opens individual song detail pages, and stores favourites locally with AsyncStorage.
 
-The project is functional enough to start on web with `npm run web`, but it is old and partly unfinished. The biggest finishing work is an Expo SDK upgrade, cleanup of unfinished notification/deep-link/share code, and hardening the song/favourites UI.
+The project has now been upgraded from Expo SDK 48 to Expo SDK 55 using the managed Expo workflow. Expo Doctor passes, the web bundle compiles, and the app renders locally on web.
 
 ## Current Stack
 
-- Expo SDK: `48.0.x`
-- React: `18.2.0`
-- React Native: `0.71.14`
-- Navigation: React Navigation native stack v6
+- Expo SDK: `55.0.x`
+- React: `19.2.0`
+- React Native: `0.83.6`
+- React Native Web: `0.21.2`
+- Navigation: React Navigation native stack v7
 - Data source: bundled JSON in `assets/songs.json`
-- Package lock: Yarn v1 `yarn.lock`
-- No README, test setup, TypeScript config, EAS config, or CI config found.
+- Package manager: npm, pinned with `packageManager: "npm@11.6.2"`
+- Lockfile: `package-lock.json`
+- TypeScript: configured with `tsconfig.json`; `App.tsx`, song domain logic, song data types, hook return types, and navigation params are typed.
+- Testing: Jest Expo is configured with a first song-filter test suite.
+- No EAS config or CI config found.
 
 ## Existing Features
 
@@ -33,133 +37,166 @@ The project is functional enough to start on web with `npm run web`, but it is o
 - Local favourite persistence through `@react-native-async-storage/async-storage`.
 - Song detail screen with title, optional author, and lyrics.
 - Chord metadata detection in data; 152 songs have `chords: true`.
-- Icons for songs with chords and favourites.
+- Icons for songs with chords and favourites through `@expo/vector-icons`.
 - Static theme hook with AsyncStorage-backed settings support.
 - Scraper script for pulling song data from `https://sakala.ee/lauluraamat`.
 - Basic React Navigation stack:
   - `Cantusbuch`
   - `Song`
   - `ShareModal`
-- Some push notification and deep-link wiring exists.
+- Native-only push notification registration and local notification scheduling.
 
-## In Development / Incomplete
+## Upgrade Changes Completed
 
-- `ShareModal` is only a placeholder: it renders "This is a modal!" and a dismiss button.
-- Notification work is experimental:
-  - App requests a physical-device push token.
-  - Detail screen schedules a local notification after pressing the podcast icon.
-  - There is no remote push sending backend.
-  - Debug `console.log` statements are still present.
-- Deep-link handling is unfinished/fragile:
-  - Notification data stores `slug`, not a full URL.
-  - `useLinkTo()` is called in `App` before `NavigationContainer` is rendered, which is suspicious for React Navigation context.
-  - Link handling should be retested on native devices after the SDK upgrade.
+- Upgraded Expo from SDK 48 to SDK 55.
+- Aligned Expo-managed native dependencies with `npx expo install --fix`.
+- Upgraded independent packages to current npm latest where safe:
+  - `@babel/core`
+  - `@expo-google-fonts/inter`
+  - `@expo-google-fonts/poppins`
+  - `@react-navigation/native`
+  - `@react-navigation/native-stack`
+  - `cheerio`
+- Removed unused/stale packages:
+  - `@expo/webpack-config`
+  - `react-native-inset-shadow`
+  - `react-native-linear-gradient`
+  - `react-native-neumorphic`
+  - `react-native-neumorphism`
+  - `react-native-webview`
+- Switched icon imports from direct `react-native-vector-icons` paths to `@expo/vector-icons`.
+- Removed stale notification asset paths from `app.json`.
+- Removed Yarn v1 lockfile and added npm lockfile.
+- Fixed the web category picker path so it no longer imports iOS-only `ActionSheetIOS` for web.
+- Removed the old debug push-token text from the rendered UI.
+- Skipped push-token registration on web to avoid browser alerts.
+- Added Expo ESLint, TypeScript, and Jest Expo foundation tooling.
+- Moved song filtering/categories and the songs hook into typed `src/features/songs` modules.
+
+## Still In Development / Incomplete
+
+- `ShareModal` is still a placeholder: it renders "This is a modal!" and a dismiss button.
+- Notification behavior is still experimental:
+  - Local notification scheduling exists on song detail.
+  - There is no remote push backend.
+  - Native-device notification/deep-link flows still need real iOS/Android testing.
 - Chords are only indicated with an icon. The app does not render chord formatting from `formatedLyrics`.
-- Android category picker is currently broken: `openCategoryPicker()` creates a `<Picker>` element but does not render or return it.
-- Web category picker imports `ActionSheetIOS`, which causes a web build warning because `react-native-web` does not export it.
-- Default official-song favourites appear intended, but the current AsyncStorage initialization path can still leave `favourites` empty on first load.
 - `useTheme` can persist theme settings, but there is no UI to edit settings.
 - `scraper.js` writes `songs.json` at the repo root, while the app reads `assets/songs.json`.
-- Many imports are unused or commented-out experiments, especially WebView, Alert, ToastAndroid, StyleSheet in some files, and several visual packages in `package.json`.
-
-## Known Issues Found
-
-- `app.json` references notification assets under `./local/assets/...`, but `local/assets` does not exist.
-- `react-native-vector-icons/MaterialCommunityIcons` is imported directly in code, but `react-native-vector-icons` is not listed as a direct dependency. Expo currently brings `@expo/vector-icons`; imports should likely move to `@expo/vector-icons` or the direct package should be added.
-- `yarn web` fails in this environment because Corepack resolves Yarn 4.5.0, but the repo has a Yarn v1 lockfile and no `packageManager` field.
-- Expo Doctor reports the project targets an old Android API level. Expo SDK 48 is no longer enough for current Google Play submission requirements.
-- Expo Doctor reports an invalid nested `@expo/config-plugins@4.1.1`, coming through `@expo/webpack-config@18.0.4`.
-
-## Coding Standards / Tooling Modernization
-
-The project currently has no explicit lint, format, type-check, or test setup. Because this is an Expo / React Native app rather than a Vite web app, the safest modernization path is not exactly the same as a current web-only React project.
-
-Recommended baseline:
-
-- Add TypeScript, or at least migrate new code to TypeScript first. This app has small data and navigation contracts where static types would immediately help.
-- Add a formatter/linter gate before doing the Expo SDK upgrade, so upgrade churn is easier to review.
-- Add tests around pure logic first: song filtering, favourites initialization, `toggleFavourite`, and scraper parsing/slug generation.
-- Add a CI script that runs install, lint/format check, tests, and Expo Doctor.
-
-Testing recommendation:
-
-- Use `jest-expo` plus `@testing-library/react-native` for React Native component and hook tests. Expo's current documentation still presents Jest through `jest-expo` as the supported unit testing path for Expo projects.
-- Vitest is a good modern default for Vite/web libraries and pure TypeScript packages, but it is not the lowest-risk default for Expo native component tests because Expo and React Native have established Jest presets/mocks.
-- If the scraper is split into a separate pure Node package/module, Vitest would be a reasonable choice there.
-
-Linting/formatting recommendation:
-
-- Biome is a strong candidate for formatting and basic JavaScript/TypeScript linting. It can replace most Prettier usage and some ESLint usage.
-- ESLint is still worth considering if the app needs React Native, React Hooks, accessibility, import, or navigation-specific lint rules that Biome does not cover as deeply.
-- Practical option: start with Biome for format/check and add ESLint only for rules Biome cannot cover.
-
-Package manager recommendation:
-
-- Pick one package manager and pin it in `package.json` with `packageManager`.
-- Since this repo has a Yarn v1 lockfile but modern Corepack runs Yarn 4 by default here, either migrate deliberately to modern Yarn/pnpm/npm or pin Yarn classic with `packageManager: "yarn@1.22.22"`.
-
-Documentation sources checked:
-
-- Expo unit testing guide: `https://docs.expo.dev/develop/unit-testing/`
-- Jest React Native guide: `https://jestjs.io/docs/tutorial-react-native`
-- Vitest docs: `https://main.vitest.dev/`
-- Biome docs: `https://biomejs.dev/`
+- No formatter or CI scripts are configured. Prettier and Biome are intentionally not configured.
 
 ## Dependency Status
 
-Checked with `npm outdated --json --long` on 2026-05-14. `wanted` means the newest version allowed by the current `package.json` range; `latest` means npm's latest published version.
+`npx expo install --check` reports dependencies are up to date for Expo SDK 55.
 
-| Package | Installed | Wanted | Latest | Type |
-| --- | ---: | ---: | ---: | --- |
-| `@babel/core` | 7.21.8 | 7.29.0 | 7.29.0 | dev |
-| `@expo-google-fonts/inter` | 0.2.3 | 0.2.3 | 0.4.2 | runtime |
-| `@expo-google-fonts/poppins` | 0.2.3 | 0.2.3 | 0.4.1 | runtime |
-| `@expo/webpack-config` | 18.0.4 | 18.1.4 | 19.0.1 | runtime |
-| `@react-native-async-storage/async-storage` | 1.17.11 | 1.17.11 | 3.0.2 | runtime |
-| `@react-native-picker/picker` | 2.4.8 | 2.4.8 | 2.11.4 | runtime |
-| `@react-navigation/native` | 6.1.6 | 6.1.18 | 7.2.4 | runtime |
-| `@react-navigation/native-stack` | 6.9.12 | 6.11.0 | 7.15.1 | runtime |
-| `cheerio` | 1.0.0-rc.12 | 1.2.0 | 1.2.0 | runtime |
-| `expo` | 48.0.16 | 48.0.21 | 55.0.24 | runtime |
-| `expo-device` | 5.2.1 | 5.2.1 | 55.0.17 | runtime |
-| `expo-font` | 11.1.1 | 11.1.1 | 55.0.7 | runtime |
-| `expo-notifications` | 0.18.1 | 0.18.1 | 55.0.23 | runtime |
-| `expo-splash-screen` | 0.18.2 | 0.18.2 | 55.0.21 | runtime |
-| `expo-status-bar` | 1.4.4 | 1.4.4 | 55.0.6 | runtime |
-| `react` | 18.2.0 | 18.2.0 | 19.2.6 | runtime |
-| `react-dom` | 18.2.0 | 18.2.0 | 19.2.6 | runtime |
-| `react-native` | 0.71.14 | 0.71.14 | 0.85.3 | runtime |
-| `react-native-linear-gradient` | 2.6.2 | 2.8.3 | 2.8.3 | runtime |
-| `react-native-safe-area-context` | 4.5.0 | 4.5.0 | 5.7.0 | runtime |
-| `react-native-screens` | 3.20.0 | 3.20.0 | 4.25.0 | runtime |
-| `react-native-web` | 0.18.12 | 0.18.12 | 0.21.2 | runtime |
-| `react-native-webview` | 11.26.0 | 11.26.0 | 13.16.1 | runtime |
+`npm outdated` still reports some packages because npm compares against global latest rather than Expo's compatibility matrix. These should stay on Expo-compatible versions unless Expo itself moves:
 
-Packages that are already at their latest published npm version:
+| Package | Installed | npm latest | Reason not upgraded |
+| --- | ---: | ---: | --- |
+| `@react-native-async-storage/async-storage` | 2.2.0 | 3.0.2 | Expo SDK 55 expects 2.2.0 |
+| `react` | 19.2.0 | 19.2.6 | Expo SDK 55 expects 19.2.0 |
+| `react-dom` | 19.2.0 | 19.2.6 | Expo SDK 55 expects 19.2.0 |
+| `react-native` | 0.83.6 | 0.85.3 | Expo SDK 55 expects 0.83.6 |
+| `react-native-safe-area-context` | 5.6.2 | 5.7.0 | Expo SDK 55 expects ~5.6.2 |
+| `react-native-screens` | 4.23.0 | 4.25.0 | Expo SDK 55 expects ~4.23.0 |
 
-- `react-native-inset-shadow@1.0.3`
-- `react-native-neumorphic@0.0.0-development`
-- `react-native-neumorphism@0.1.5`
+`npm audit fix` was run. Remaining audit result:
 
-Additional dependency cleanup candidates:
+- 4 moderate vulnerabilities remain through Expo's transitive `@expo/metro-config` / `postcss` path.
+- `npm audit fix --force` is not recommended because npm proposes downgrading Expo to `49.0.23`, which would undo the SDK 55 upgrade.
 
-- `react-native-inset-shadow`, `react-native-linear-gradient`, `react-native-neumorphic`, and `react-native-neumorphism` are listed but not currently used in source files.
-- `react-native-webview` is imported in `SongItem.js`, but the WebView rendering block is commented out.
-- `@expo/webpack-config` is usually not needed in newer Expo web setups and is also the source of the nested old `@expo/config-plugins` warning.
+## Coding Standards / Tooling Modernization
+
+Current baseline:
+
+- TypeScript is configured and checks the project with `npm run typecheck`.
+- Expo ESLint is configured and checks the project with `npm run lint`.
+- Jest Expo is configured and runs with `npm test`.
+- The combined local gate is `npm run check`.
+- A future CI script should run install, `npm run check`, and any build-specific checks.
+
+Testing recommendation:
+
+- Continue with `jest-expo` for app tests.
+- Add `@testing-library/react-native` when component/hook rendering tests are added.
+- Vitest is a good modern default for Vite/web libraries and pure TypeScript packages, but it is not the lowest-risk default for Expo native component tests because Expo and React Native have established Jest presets/mocks.
+- If the scraper is split into a separate pure Node module, Vitest would be reasonable there.
+
+Linting/formatting recommendation:
+
+- Use Expo's ESLint setup as the baseline. It is better aligned with Expo / React Native than Biome for this app.
+- Do not add Biome unless the project later needs a faster formatter/linter and the overlap with ESLint is worth the extra tool.
+- Prettier is intentionally not configured.
+
+## Recommended Project Structure
+
+The current structure is acceptable for a prototype, but it mixes screens, data logic, hooks, scraper code, and app bootstrap at the repo root. A cleaner structure for this app should be feature-oriented while staying small.
+
+Recommended target:
+
+```text
+.
+├── App.tsx
+├── app.json
+├── package.json
+├── assets/
+│   ├── songs.json
+│   └── images...
+├── src/
+│   ├── components/
+│   │   ├── IconButton.tsx
+│   │   ├── EmptyState.tsx
+│   │   └── SearchInput.tsx
+│   ├── features/
+│   │   └── songs/
+│   │       ├── SongListScreen.tsx
+│   │       ├── SongDetailScreen.tsx
+│   │       ├── songCategories.ts
+│   │       ├── songFilters.ts
+│   │       ├── songTypes.ts
+│   │       └── useSongs.ts
+│   ├── navigation/
+│   │   ├── RootNavigator.tsx
+│   │   └── types.ts
+│   ├── notifications/
+│   │   └── notifications.ts
+│   ├── theme/
+│   │   ├── theme.ts
+│   │   └── useTheme.ts
+│   └── storage/
+│       └── keys.ts
+├── scripts/
+│   └── scrapeSongs.ts
+└── __tests__/
+    ├── songFilters.test.ts
+    └── scraper.test.ts
+```
+
+Structure principles:
+
+- Keep `App.tsx` thin: it should mostly render the root navigation/container.
+- Treat songs as the main feature and colocate song screens, filtering logic, categories, song-specific hooks, and song-specific types under `src/features/songs`.
+- Put reusable UI in `src/components`, but avoid creating generic components until duplication appears.
+- Keep feature-specific types next to their feature, such as `src/features/songs/songTypes.ts`.
+- Keep cross-cutting app contracts in small shared modules, such as `src/navigation/types.ts`.
+- Move notification registration/scheduling out of `App.tsx` into `src/notifications`.
+- Move scraper code out of the runtime app surface into `scripts`.
+- Keep pure logic, such as song filtering and slug generation, separate from React components so it can be tested cheaply.
+- Do not migrate to Expo Router unless routing needs grow. The current React Navigation stack is enough for this app.
 
 ## Local Setup
 
-Recommended path for the current repo state:
+Recommended path:
 
 ```sh
 npm install
 npm run web
 ```
 
-Then open:
+Current Expo web URL during verification:
 
 ```text
-http://localhost:19006
+http://localhost:8081
 ```
 
 Other available scripts:
@@ -176,42 +213,87 @@ Native-device notes:
 - For iOS simulator: install Xcode, then run `npm run ios`.
 - For Android emulator: install Android Studio and an emulator, then run `npm run android`.
 - For a physical device: install Expo Go, run `npm start`, and scan the QR code.
-- Push token code only works on a physical device; simulator/web will alert or behave differently.
-
-Yarn note:
-
-```sh
-yarn web
-```
-
-failed in this environment because Corepack used Yarn 4 against the Yarn v1 lockfile. If Yarn is preferred, pin classic Yarn first or add a `packageManager` field:
-
-```sh
-corepack prepare yarn@1.22.22 --activate
-yarn install
-yarn web
-```
+- Push-token code runs only on native platforms now.
 
 ## Verification Performed
 
+- `npm install` completed with the new package set.
+- `npx expo install --check` passed.
+- `npx expo-doctor` passed: 18/18 checks.
 - `npm ls --depth=0` completed and listed installed top-level packages.
-- `npm outdated --json --long` completed and produced the dependency table above.
-- `npx expo install --check` reported dependencies are up to date for the currently installed Expo SDK 48.
-- `npx expo-doctor` ran 15 checks: 13 passed, 2 failed.
-- `npm run web` started Metro/Webpack successfully and served web at `http://localhost:19006`.
-- Web compile warning observed: `ActionSheetIOS` is not exported by `react-native-web`.
-- `yarn web` failed due to the Yarn v1/Yarn 4 mismatch described above.
+- `npm outdated --json --long` completed; remaining entries are Expo-compatible pins listed above.
+- `npm audit fix` completed; remaining audit issue is the Expo/Metro transitive advisory described above.
+- `npm run check` passed: lint, typecheck, Jest, Expo dependency validation, and Expo Doctor.
+- `npm run web` started Metro successfully after the `App.tsx` rename.
+- Web bundle compiled successfully.
+- Playwright screenshot smoke test rendered the song list at `http://localhost:8081`.
 
-## Suggested Finish Plan
+## Actionable Finish Tasklist
 
-1. Decide whether to keep Expo managed workflow and upgrade to the latest Expo SDK.
-2. Remove unused packages and add/fix the icon dependency.
-3. Replace or finish the category picker with platform-appropriate UI.
-4. Fix first-run favourites initialization.
-5. Remove debug logs and unused imports.
-6. Decide what "share" should mean, then implement or remove `ShareModal`.
-7. Decide whether notifications are required. If yes, split local reminder behavior from real remote push behavior.
-8. Render chords/formatted lyrics if chord songs are a key feature.
-9. Move scraper output to `assets/songs.json` or make the path configurable.
-10. Add a small test/lint setup before the SDK upgrade so regressions are easier to catch.
-11. Add `packageManager`, test, lint, format, and doctor scripts to make local and CI workflows deterministic.
+Status legend: `Done`, `Ready`, `Blocked`, `Later`.
+
+### Foundation
+
+| Status | Task | Acceptance check |
+| --- | --- | --- |
+| Done | Upgrade to Expo SDK 55 and align native dependencies. | `npx expo-doctor` passes and `npx expo install --check` reports dependencies are up to date. |
+| Done | Move package management to one tool. | `packageManager` is set to npm, `package-lock.json` exists, and `yarn.lock` is removed. |
+| Done | Add project scripts for quality gates. | `package.json` has `lint`, `doctor`, and `check` scripts. |
+| Done | Add Expo-compatible ESLint baseline. | `eslint.config.js` extends `eslint-config-expo/flat`, `npm run lint` passes, and no Prettier/Biome config is present. |
+| Done | Add Expo-compatible tests. | `npm test` runs through `jest-expo` and the `songFilters` suite passes. |
+| Done | Add TypeScript. | Song data, hook returns, and navigation params have types; `npm run typecheck` passes. |
+
+### App Behavior
+
+| Status | Task | Acceptance check |
+| --- | --- | --- |
+| Done | Fix first-run favourites initialization. | Fresh install/storage reset marks official songs as favourites without needing an app restart. |
+| Done | Extract song filtering into testable logic. | Search, category, chord, and favourites filtering are covered by unit tests. |
+| Done | Harden `useSongs`. | Hook has no debug logs, handles missing/corrupt AsyncStorage data, and does not depend on stale `songs` state when favourites change. |
+| Ready | Add empty states. | Search/category combinations with no matches show a clear empty state instead of a blank list. |
+| Ready | Fix detail route failure cases. | Opening an unknown slug shows a fallback/not-found state instead of destructuring `undefined`. |
+| Ready | Refactor to a feature-oriented `src/` structure. | `App.tsx` is thin, song logic lives under `src/features/songs`, notification logic is isolated, and lint/check still pass. |
+
+### Product Decisions
+
+| Status | Task | Acceptance check |
+| --- | --- | --- |
+| Blocked | Decide what "share" means. | Product decision recorded: native share sheet, local notification "call to song", deep-link sharing, or remove the modal. |
+| Ready | Remove or implement `ShareModal` after the decision. | No placeholder modal remains in the app. |
+| Blocked | Decide whether notifications are a core feature. | Product decision recorded: keep local notifications, build remote push, or remove notification code. |
+| Ready | Split notification code from app bootstrap if kept. | Notification registration/scheduling lives in a small helper module and is covered by lightweight tests/mocks. |
+| Blocked | Validate native notification/deep-link behavior on devices. | iOS and Android physical-device checks are recorded after the notification decision. |
+
+### Song Content
+
+| Status | Task | Acceptance check |
+| --- | --- | --- |
+| Ready | Decide whether chord rendering is required. | Product decision recorded: icon-only, formatted lyrics, or full chord transposition. |
+| Ready | Render formatted lyrics/chords if required. | Songs with `formatedLyrics` display chord layout correctly on web and native. |
+| Ready | Normalize song data shape. | `assets/songs.json` consistently includes or intentionally omits `bookmarked`; app derives user favourites from storage. |
+| Ready | Review category labels/slugs. | UI labels and JSON category values are documented in one place. |
+
+### Scraper
+
+| Status | Task | Acceptance check |
+| --- | --- | --- |
+| Ready | Make scraper output path explicit. | `npm run scrape` writes to `assets/songs.json` or to a documented output path argument. |
+| Ready | Split scraper parsing from network/file IO. | Slug generation and HTML parsing can be unit-tested without fetching `sakala.ee`. |
+| Ready | Add scraper safety checks. | Scraper fails loudly if song count/category count changes unexpectedly. |
+
+### UX / UI
+
+| Status | Task | Acceptance check |
+| --- | --- | --- |
+| Ready | Clean remaining commented/debug code. | App source has no obsolete commented blocks or development-only logs. |
+| Ready | Improve web layout polish. | The web view no longer stretches mobile UI awkwardly across desktop width. |
+| Ready | Confirm picker behavior per platform. | Category picker works on web, Android, and iOS without warnings. |
+| Ready | Add basic accessibility labels. | Search, favourite toggle, category picker, and song action buttons have useful labels. |
+
+### Release Readiness
+
+| Status | Task | Acceptance check |
+| --- | --- | --- |
+| Ready | Add EAS config if native builds are planned. | `eas.json` exists with development/preview/production profiles. |
+| Ready | Add CI. | CI runs install, check, test, `npx expo install --check`, and `npx expo-doctor`. |
+| Later | Re-check npm audit after Expo publishes a patched Metro/PostCSS path. | `npm audit --audit-level=moderate` passes without forcing an Expo downgrade. |
