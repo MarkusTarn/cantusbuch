@@ -100,17 +100,3 @@ export const linking: LinkingOptions<RootStackParamList> = {
     };
   },
 };
-
-export const sendSongNotification = async (slug: string, title: string) => {
-  await Notifications.scheduleNotificationAsync({
-    content: {
-      title: 'Cantus',
-      body: `Silentium, ad cantum ${title}`,
-      data: { slug },
-    },
-    trigger: {
-      type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
-      seconds: 2,
-    },
-  });
-};

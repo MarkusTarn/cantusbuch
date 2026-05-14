@@ -262,11 +262,50 @@ Status legend: `Done`, `Ready`, `Blocked`, `Later`.
 
 | Status | Task | Acceptance check |
 | --- | --- | --- |
-| Blocked | Decide what "share" means. | Product decision recorded: native share sheet, local notification "call to song", deep-link sharing, or remove the modal. |
-| Ready | Remove or implement `ShareModal` after the decision. | No placeholder modal remains in the app. |
-| Blocked | Decide whether notifications are a core feature. | Product decision recorded: keep local notifications, build remote push, or remove notification code. |
-| Ready | Split notification code from app bootstrap if kept. | Notification registration/scheduling lives in a small helper module and is covered by lightweight tests/mocks. |
-| Blocked | Validate native notification/deep-link behavior on devices. | iOS and Android physical-device checks are recorded after the notification decision. |
+| Done | Decide what "share" means. | Share means a nearby song broadcast: iOS/Android users with the app installed receive the song title and can open the broadcasted song lyrics. |
+| Done | Decide whether notifications are a core feature. | Notifications/prompts are core to nearby song broadcast. First version is foreground-only: nearby devices must have Cantusbuch open to receive the broadcast. |
+| Done | Decide platform reach for nearby broadcast. | Nearby broadcast must be cross-platform: iOS users can broadcast to Android users and Android users can broadcast to iOS users while apps are open. |
+| Done | Decide network requirement for nearby broadcast. | Broadcast must work offline/local-network-only without an internet backend. This likely requires custom native discovery/networking or a local-network protocol because same-platform native nearby APIs alone are insufficient. |
+| Done | Decide what "nearby" means. | Nearby means same Wi-Fi/hotspot or peer-to-peer physical proximity/Bluetooth when feasible. Local-network support is acceptable as a first shippable path; proximity/Bluetooth remains part of the target. |
+| Done | Decide broadcast session UX. | Use open receive mode for aligned in-room singing: when Cantusbuch is open, devices listen for the song leader's broadcast without joining a room/code first. |
+| Done | Decide receiver interaction. | Receiving devices show the broadcast first with song title and Open/Dismiss actions; they do not auto-navigate without user confirmation. |
+| Done | Decide broadcast message content. | Broadcast prompt uses song title only, with no custom leader message UI for v1. |
+| Done | Decide who can broadcast. | Anyone with the app open can broadcast; no leader mode, admin role, or permission setup for v1. |
+| Done | Decide broadcast button placement. | Broadcast/share button appears on the song detail screen only; no row-level broadcast action in the song list for v1. |
+| Done | Decide sender feedback. | Sender stays on the current song detail screen and sees a short confirmation that the broadcast was sent. |
+| Done | Decide sender self-receive behavior. | Sender does not receive or display their own broadcast in active broadcasts; sender only sees the sent confirmation. |
+| Done | Decide sender identity display. | Receiver prompt does not show sender name/device name in v1; it shows the song title only. |
+| Done | Decide receiver prompt expiry. | Received broadcast entries stay active for up to 5 minutes unless dismissed sooner. Opening does not remove the active entry. |
+| Done | Decide multiple-broadcast behavior. | Multiple received broadcasts are queued instead of replacing or ignoring earlier prompts. |
+| Done | Decide active-broadcast list UI. | All active broadcasts are accessible from a temporary top section on the song list screen, visible only while active broadcasts exist; entries expire after 5 minutes or when dismissed. |
+| Done | Decide global broadcast toast UI. | A toast-like banner appears on screen for each received broadcast regardless of current screen. If multiple broadcasts arrive at nearly the same time, toast notifications are queued and shown one at a time. |
+| Done | Decide toast actions. | Broadcast toast shows explicit Open and Dismiss actions. |
+| Done | Decide broadcast lifecycle after opening. | Opening a broadcast does not remove it from the active broadcast list; it remains until 5-minute expiry or explicit dismiss. |
+| Done | Decide dismiss behavior. | Dismissing a broadcast removes all active broadcasts for the same song. |
+| Done | Decide duplicate broadcast handling. | If a song already has an active broadcast, additional broadcasts for the same song do not create another toast/list notification. After the user opens or dismisses it, the same song is not notified again until that active broadcast window has expired. |
+| Done | Decide post-dismiss suppression. | Dismissed songs remain suppressed until the original 5-minute active window expires; they are not immediately eligible for another toast/list entry. |
+| Done | Choose cross-platform foreground transport. | Build a custom native proximity module. It must satisfy cross-platform iOS/Android delivery; wrapping iOS Multipeer and Android Nearby separately is not enough unless a shared cross-platform transport/protocol is also implemented. |
+| Done | Decide native build workflow. | Stay in Expo managed/CNG workflow but use Expo development builds for custom native proximity module support; do not move to bare React Native unless required later. |
+| Done | Decide proximity module packaging. | Build the custom native proximity module inside this app repo first; extract to a reusable package only if it becomes stable and generally useful. |
+| Done | Decide development-build setup. | Add Expo development-build setup as part of implementation planning: `expo-dev-client`, `eas.json`, and native build/run scripts are expected before custom proximity module work. |
+| Done | Decide web behavior. | Keep web support as a songbook, but hide native nearby-broadcast features on web. |
+| Done | Decide broadcast failure UX. | Show a simple failure toast first, with optional details/help for permissions, Wi-Fi/Bluetooth, or unavailable nearby transport. |
+| Done | Decide sender delivery feedback. | Sender only sees a simple "Broadcast sent" confirmation in v1; no receiver count, delivery list, or acknowledgements. |
+
+### Broadcast Implementation Tasks
+
+| Status | Task | Acceptance check |
+| --- | --- | --- |
+| Done | Remove or implement `ShareModal` after the broadcast decision. | Placeholder modal route was removed. |
+| Done | Split notification code from app bootstrap. | Notification registration/scheduling/linking lives in `src/notifications`. |
+| Done | Add development-build setup. | `expo-dev-client`, `eas.json`, and native build/run scripts exist. |
+| Done | Define native proximity module API. | TypeScript interface exists for start/stop listening, broadcast song, receive broadcast, and transport availability/errors. |
+| Done | Implement active broadcast state model. | Active broadcasts expire after 5 minutes, duplicate songs are suppressed during the active window, and dismiss suppresses the song until expiry. |
+| Done | Implement active broadcast list on song list. | Active broadcasts appear in a top section only when present, with Open/Dismiss actions. |
+| Done | Implement global broadcast toast queue. | Incoming broadcasts show Open/Dismiss toasts on any screen, one at a time. |
+| Done | Hide broadcast UI on web. | Web keeps songbook behavior and does not show native broadcast actions. |
+| Blocked | Implement native foreground proximity transport. | Needs real custom native iOS/Android implementation for `CantusbuchProximity`; current TypeScript adapter reports unavailable until native module exists. |
+| Blocked | Validate native notification/deep-link behavior on devices. | Requires native proximity transport plus physical-device testing between iOS-to-iOS, Android-to-Android, iOS-to-Android, and Android-to-iOS with the app open. |
 
 ### Song Content
 

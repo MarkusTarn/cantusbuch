@@ -16,6 +16,7 @@ import { Picker } from '@react-native-picker/picker';
 import * as SplashScreen from 'expo-splash-screen';
 
 import EmptyState from '../../components/EmptyState';
+import ActiveBroadcastList from '../broadcasts/ActiveBroadcastList';
 import type { RootStackParamList } from '../../navigation/types';
 import useTheme from '../../theme/useTheme';
 import { songCategories } from './songCategories';
@@ -186,6 +187,8 @@ const SongListScreen = ({ navigation }: SongListScreenProps) => {
           </TouchableOpacity>
         </View>
       </View>
+
+      <ActiveBroadcastList />
 
       <FlatList
         data={filteredSongs}

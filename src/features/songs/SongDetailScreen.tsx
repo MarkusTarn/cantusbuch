@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { useFonts } from 'expo-font';
@@ -8,7 +8,7 @@ import { Poppins_500Medium, Poppins_600SemiBold } from '@expo-google-fonts/poppi
 import * as SplashScreen from 'expo-splash-screen';
 
 import EmptyState from '../../components/EmptyState';
-import { sendSongNotification } from '../../notifications/notifications';
+import { useBroadcasts } from '../broadcasts/BroadcastContext';
 import type { RootStackParamList } from '../../navigation/types';
 import useSongs from './useSongs';
 
@@ -16,8 +16,21 @@ type SongDetailScreenProps = NativeStackScreenProps<RootStackParamList, 'Song'>;
 
 const SongDetailScreen = ({ navigation, route }: SongDetailScreenProps) => {
   const { getSongData, toggleFavourite } = useSongs();
+  const { broadcastSong, transportError } = useBroadcasts();
   const { slug } = route.params;
   const song = getSongData(slug);
+
+  const sendBroadcast = async () => {
+    if (!song) return;
+
+    const sent = await broadcastSong({ slug, title: song.title });
+    if (sent) {
+      Alert.alert('Broadcast sent', song.title);
+      return;
+    }
+
+    Alert.alert('Broadcast failed', transportError ?? 'Nearby broadcast is unavailable.');
+  };
 
   navigation.setOptions({
     title: '',
@@ -29,12 +42,11 @@ const SongDetailScreen = ({ navigation, route }: SongDetailScreenProps) => {
     headerRight: () =>
       song ? (
         <View style={styles.navigationButtons}>
-          <TouchableOpacity
-            style={styles.navigationButton}
-            onPress={() => sendSongNotification(slug, song.title)}
-          >
-            <Icon name="podcast" size={32} />
-          </TouchableOpacity>
+          {Platform.OS !== 'web' ? (
+            <TouchableOpacity style={styles.navigationButton} onPress={sendBroadcast}>
+              <Icon name="broadcast" size={32} />
+            </TouchableOpacity>
+          ) : null}
           <TouchableOpacity style={styles.navigationButton} onPress={() => toggleFavourite(slug)}>
             <Icon name={song.bookmarked ? 'bookmark-remove' : 'bookmark-plus'} size={32} />
           </TouchableOpacity>
