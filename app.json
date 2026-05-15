@@ -18,8 +18,10 @@
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
-        "NSLocalNetworkUsageDescription": "Cantusbuch uses the local network to receive nearby song broadcasts while the app is open."
-      }
+        "NSLocalNetworkUsageDescription": "Cantusbuch uses the local network to receive nearby song broadcasts while the app is open.",
+        "ITSAppUsesNonExemptEncryption": false
+      },
+      "bundleIdentifier": "com.markustarn.cantusbuch"
     },
     "android": {
       "permissions": [
