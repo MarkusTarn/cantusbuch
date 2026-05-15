@@ -74,6 +74,7 @@ export const linking: LinkingOptions<RootStackParamList> = {
   prefixes: [],
   config: {
     screens: {
+      Cantusbuch: '',
       Song: ':slug',
     },
   },

@@ -1,5 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useAsyncStorage } from '@react-native-async-storage/async-storage';
+import {
+  createContext,
+  createElement,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type PropsWithChildren,
+} from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import songData from '../../../assets/songs.json';
 import type { Song, SongWithBookmark, UseSongsResult } from './songTypes';
@@ -23,27 +32,37 @@ const parseFavouriteSlugs = (storedFavourites: string | null): string[] | null =
 };
 
 const useSongs = (): UseSongsResult => {
+  const contextValue = useContext(SongContext);
+  if (!contextValue) {
+    throw new Error('useSongs must be used inside SongProvider.');
+  }
+
+  return contextValue;
+};
+
+const SongContext = createContext<UseSongsResult | null>(null);
+
+export const SongProvider = ({ children }: PropsWithChildren) => {
   const [favourites, setFavourites] = useState<string[]>([]);
-  const { getItem, setItem } = useAsyncStorage(BOOKMARKED_STORAGE_KEY);
 
   const writeFavouritesToStorage = useCallback(
     async (newFavourites: string[]) => {
-      await setItem(JSON.stringify(newFavourites));
+      await AsyncStorage.setItem(BOOKMARKED_STORAGE_KEY, JSON.stringify(newFavourites));
       setFavourites(newFavourites);
     },
-    [setItem],
+    [],
   );
 
   useEffect(() => {
     let isMounted = true;
 
     const readFavouritesFromStorage = async () => {
-      const storedFavourites = await getItem();
+      const storedFavourites = await AsyncStorage.getItem(BOOKMARKED_STORAGE_KEY);
       const parsedFavourites = parseFavouriteSlugs(storedFavourites);
       const nextFavourites = parsedFavourites ?? getDefaultFavouriteSlugs();
 
       if (!parsedFavourites) {
-        await setItem(JSON.stringify(nextFavourites));
+        await AsyncStorage.setItem(BOOKMARKED_STORAGE_KEY, JSON.stringify(nextFavourites));
       }
 
       if (isMounted) {
@@ -56,7 +75,7 @@ const useSongs = (): UseSongsResult => {
     return () => {
       isMounted = false;
     };
-  }, [getItem, setItem]);
+  }, []);
 
   const songs = useMemo<SongWithBookmark[]>(
     () =>
@@ -84,7 +103,12 @@ const useSongs = (): UseSongsResult => {
     [favourites, writeFavouritesToStorage],
   );
 
-  return { songs, getSongData, toggleFavourite };
+  const contextValue = useMemo<UseSongsResult>(
+    () => ({ songs, getSongData, toggleFavourite }),
+    [getSongData, songs, toggleFavourite],
+  );
+
+  return createElement(SongContext.Provider, { value: contextValue }, children);
 };
 
 export default useSongs;

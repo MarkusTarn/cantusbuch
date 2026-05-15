@@ -1,23 +1,35 @@
-import { NativeEventEmitter, NativeModules, Platform } from 'react-native';
+import { requireNativeModule } from 'expo';
+import { Platform } from 'react-native';
 
 import type {
   BroadcastTransport,
   BroadcastTransportEvent,
+  BroadcastTransportSubscription,
   BroadcastTransportStatus,
 } from './broadcastTypes';
 
 type NativeProximityBroadcastModule = {
-  addListener: (eventName: string) => void;
-  removeListeners: (count: number) => void;
   startListening: () => Promise<void>;
   stopListening: () => Promise<void>;
   broadcastSong: (broadcast: { slug: string; title: string }) => Promise<void>;
   getStatus: () => Promise<BroadcastTransportStatus>;
+  addListener: (
+    eventName: 'CantusbuchProximityEvent',
+    listener: (event: BroadcastTransportEvent) => void,
+  ) => BroadcastTransportSubscription;
 };
 
-const nativeModule = NativeModules.CantusbuchProximity as NativeProximityBroadcastModule | undefined;
-const nativeEventEmitter =
-  nativeModule && Platform.OS !== 'web' ? new NativeEventEmitter(nativeModule) : null;
+const getNativeModule = () => {
+  if (Platform.OS === 'web') return null;
+
+  try {
+    return requireNativeModule<NativeProximityBroadcastModule>('CantusbuchProximity');
+  } catch {
+    return null;
+  }
+};
+
+const nativeModule = getNativeModule();
 
 export const proximityTransport: BroadcastTransport = {
   async startListening() {
@@ -40,11 +52,11 @@ export const proximityTransport: BroadcastTransport = {
     return nativeModule.getStatus();
   },
   subscribe(listener) {
-    if (!nativeEventEmitter) {
+    if (!nativeModule) {
       return { remove: () => undefined };
     }
 
-    const subscription = nativeEventEmitter.addListener(
+    const subscription = nativeModule.addListener(
       'CantusbuchProximityEvent',
       (event: BroadcastTransportEvent) => listener(event),
     );

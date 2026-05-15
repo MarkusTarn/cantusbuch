@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["CantusbuchProximityModule"]
+  },
+  "android": {
+    "modules": ["app.cantusbuch.proximity.CantusbuchProximityModule"]
+  }
+}

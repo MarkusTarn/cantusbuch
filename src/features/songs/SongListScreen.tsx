@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useLayoutEffect, useState } from 'react';
 import {
   ActionSheetIOS,
   FlatList,
@@ -34,10 +34,12 @@ const SongListScreen = ({ navigation }: SongListScreenProps) => {
     theme: { palette, sizing },
   } = useTheme();
 
-  navigation.setOptions({
-    headerShown: false,
-    headerTitle: '',
-  });
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerShown: false,
+      headerTitle: '',
+    });
+  }, [navigation]);
 
   const [fontsLoaded] = useFonts({ Inter_600SemiBold });
 
