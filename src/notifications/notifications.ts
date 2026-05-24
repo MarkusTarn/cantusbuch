@@ -6,6 +6,8 @@ import type { LinkingOptions } from '@react-navigation/native';
 
 import type { RootStackParamList } from '../navigation/types';
 
+const EAS_PROJECT_ID = '9ad3a578-db1d-4a78-a558-c1fb860ab7a2';
+
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowBanner: true,
@@ -48,7 +50,11 @@ const registerForPushNotificationsAsync = async () => {
     return;
   }
 
-  await Notifications.getExpoPushTokenAsync();
+  const expoPushToken = await Notifications.getExpoPushTokenAsync({
+    projectId: EAS_PROJECT_ID,
+  });
+
+  console.info('Expo push token registered', expoPushToken.data);
 };
 
 export const useNotificationRegistration = () => {
@@ -58,7 +64,9 @@ export const useNotificationRegistration = () => {
   useEffect(() => {
     if (Platform.OS === 'web') return;
 
-    registerForPushNotificationsAsync();
+    registerForPushNotificationsAsync().catch((error: unknown) => {
+      console.warn('Failed to register for push notifications', error);
+    });
 
     notificationListener.current = Notifications.addNotificationReceivedListener(() => {});
     responseListener.current = Notifications.addNotificationResponseReceivedListener(() => {});

@@ -103,7 +103,11 @@ const SongDetailScreen = ({ navigation, route }: SongDetailScreenProps) => {
   }
 
   return (
-    <ScrollView style={styles.container} onLayout={onLayoutRootView}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.containerContent}
+      onLayout={onLayoutRootView}
+    >
       <Text style={styles.title}>{song.title}</Text>
       {song.author ? <Text style={styles.author}>{song.author}</Text> : null}
       {song.chords ? (
@@ -177,6 +181,9 @@ const styles = StyleSheet.create({
     flexDirection: 'column',
     gap: 4,
     backgroundColor: '#FFFFFF',
+  },
+  containerContent: {
+    paddingBottom: 96,
   },
   notFoundContainer: {
     flex: 1,

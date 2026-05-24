@@ -5,6 +5,12 @@ function sleep(ms) {
 	return new Promise(resolve => setTimeout(resolve, ms));
 }
 
+function htmlToLyrics($, lyrics) {
+	const normalizedLyrics = lyrics.clone();
+	normalizedLyrics.find('br').replaceWith('\n');
+	return normalizedLyrics.text().replace(/\n+$/g, '');
+}
+
 async function scrapeSongData(url, category) {
 	try {
 		const response = await fetch(url);
@@ -18,7 +24,7 @@ async function scrapeSongData(url, category) {
 			title: title.text(),
 			slug: title.text().trim().toLowerCase().replace(/[.,?!()\[\]]/g, '').replace(/\s+/g, '-'),
 			author: author.text(),
-			lyrics: lyrics.text(),
+			lyrics: htmlToLyrics($, lyrics),
 			formatedLyrics: lyrics.prop('outerHTML'),
 			chords: !!lyrics.attr('data-key'),
 			bookmarked: category === 'ametlikud-laulud',
@@ -77,4 +83,8 @@ async function scrapeSongs() {
 	}
 }
 
-scrapeSongs();
+if (require.main === module) {
+	scrapeSongs();
+}
+
+module.exports = { htmlToLyrics };

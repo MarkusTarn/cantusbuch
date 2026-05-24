@@ -139,6 +139,7 @@ public class CantusbuchProximityModule: Module {
 
   private func listenLoop(socketFd: Int32) {
     var buffer = [UInt8](repeating: 0, count: maxPacketBytes)
+    let bufferSize = buffer.count
 
     while isListening {
       var sourceAddress = sockaddr_in()
@@ -151,7 +152,7 @@ public class CantusbuchProximityModule: Module {
 
         return withUnsafeMutablePointer(to: &sourceAddress) { sourcePointer in
           sourcePointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockaddrPointer in
-            recvfrom(socketFd, baseAddress, buffer.count, 0, sockaddrPointer, &sourceAddressLength)
+            recvfrom(socketFd, baseAddress, bufferSize, 0, sockaddrPointer, &sourceAddressLength)
           }
         }
       }
