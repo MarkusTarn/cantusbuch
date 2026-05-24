@@ -1,4 +1,6 @@
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+
+import { palette, spacing, typography } from '../theme/tokens';
 
 type EmptyStateProps = {
   title: string;
@@ -6,24 +8,34 @@ type EmptyStateProps = {
 };
 
 const EmptyState = ({ title, message }: EmptyStateProps) => (
-  <View
-    style={{
-      flex: 1,
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: 32,
-      gap: 8,
-    }}
-  >
-    <Text style={{ fontSize: 18, fontWeight: '600', color: '#586E75', textAlign: 'center' }}>
-      {title}
-    </Text>
-    {message ? (
-      <Text style={{ fontSize: 14, color: '#586E75', textAlign: 'center', lineHeight: 20 }}>
-        {message}
-      </Text>
-    ) : null}
+  <View style={styles.container}>
+    <Text style={styles.title}>{title}</Text>
+    {message ? <Text style={styles.message}>{message}</Text> : null}
   </View>
 );
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: spacing(4),
+    gap: spacing(1),
+  },
+  title: {
+    fontFamily: typography.title2.family,
+    fontSize: typography.title2.size,
+    lineHeight: typography.title2.lineHeight,
+    color: palette.text.primary,
+    textAlign: 'center',
+  },
+  message: {
+    fontFamily: typography.body.family,
+    fontSize: typography.body.size,
+    lineHeight: typography.body.lineHeight,
+    color: palette.text.secondary,
+    textAlign: 'center',
+  },
+});
 
 export default EmptyState;

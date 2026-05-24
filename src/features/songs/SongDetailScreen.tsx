@@ -1,15 +1,25 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
-import { Alert, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { useFonts } from 'expo-font';
-import { Inter_600SemiBold } from '@expo-google-fonts/inter';
+import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import { Poppins_500Medium, Poppins_600SemiBold } from '@expo-google-fonts/poppins';
 import * as SplashScreen from 'expo-splash-screen';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import EmptyState from '../../components/EmptyState';
+import GlassSurface from '../../components/GlassSurface';
 import { useBroadcasts } from '../broadcasts/BroadcastContext';
 import type { RootStackParamList } from '../../navigation/types';
+import { palette, radii, spacing, typography } from '../../theme/tokens';
 import {
   getFormattedLyricsKey,
   isChordLine,
@@ -21,16 +31,35 @@ import useSongs from './useSongs';
 
 type SongDetailScreenProps = NativeStackScreenProps<RootStackParamList, 'Song'>;
 
+type Feedback = { kind: 'success' | 'error'; message: string };
+
+const TOAST_VISIBLE_MS = 2400;
+
 const SongDetailScreen = ({ navigation, route }: SongDetailScreenProps) => {
   const { getSongData, toggleFavourite } = useSongs();
   const { broadcastSong, transportError } = useBroadcasts();
   const { slug } = route.params;
   const song = getSongData(slug);
   const [transposeSteps, setTransposeSteps] = useState(0);
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const insets = useSafeAreaInsets();
+  const feedbackTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     setTransposeSteps(0);
   }, [slug]);
+
+  useEffect(() => {
+    return () => {
+      if (feedbackTimeoutRef.current) clearTimeout(feedbackTimeoutRef.current);
+    };
+  }, []);
+
+  const showFeedback = useCallback((next: Feedback) => {
+    setFeedback(next);
+    if (feedbackTimeoutRef.current) clearTimeout(feedbackTimeoutRef.current);
+    feedbackTimeoutRef.current = setTimeout(() => setFeedback(null), TOAST_VISIBLE_MS);
+  }, []);
 
   const originalKey = song?.chords ? getFormattedLyricsKey(song.formatedLyrics) : undefined;
   const currentKey = originalKey
@@ -44,49 +73,80 @@ const SongDetailScreen = ({ navigation, route }: SongDetailScreenProps) => {
     : transposeSteps === 0
       ? ''
       : transposeStepLabel;
+
   const displayedLyrics = useMemo(
-    () => (song?.chords ? transposeChordSheet(song.lyrics, transposeSteps, originalKey) : song?.lyrics),
+    () =>
+      song?.chords ? transposeChordSheet(song.lyrics, transposeSteps, originalKey) : song?.lyrics,
     [originalKey, song, transposeSteps],
   );
-  const displayedLyricsLines = useMemo(() => displayedLyrics?.split('\n') ?? [], [displayedLyrics]);
+  const displayedLyricsLines = useMemo(
+    () => displayedLyrics?.split('\n') ?? [],
+    [displayedLyrics],
+  );
 
   const sendBroadcast = useCallback(async () => {
     if (!song) return;
-
     const sent = await broadcastSong({ slug, title: song.title });
-    if (sent) {
-      Alert.alert('Broadcast sent', song.title);
-      return;
-    }
-
-    Alert.alert('Broadcast failed', transportError ?? 'Nearby broadcast is unavailable.');
-  }, [broadcastSong, slug, song, transportError]);
+    showFeedback(
+      sent
+        ? { kind: 'success', message: `Saadetud: ${song.title}` }
+        : { kind: 'error', message: transportError ?? 'Saatmine ebaõnnestus' },
+    );
+  }, [broadcastSong, showFeedback, slug, song, transportError]);
 
   useLayoutEffect(() => {
     navigation.setOptions({
       title: '',
+      headerShadowVisible: false,
+      headerStyle: { backgroundColor: palette.background.primary },
+      headerTintColor: palette.text.primary,
       headerLeft: () => (
-        <TouchableOpacity style={styles.navigationButton} onPress={() => navigation.goBack()}>
-          <Icon name="chevron-left" size={32} />
-        </TouchableOpacity>
+        <Pressable
+          onPress={() => navigation.goBack()}
+          hitSlop={8}
+          accessibilityLabel="Tagasi"
+          style={styles.headerButton}
+        >
+          <Icon name="chevron-left" size={28} color={palette.text.primary} />
+        </Pressable>
       ),
       headerRight: () =>
         song ? (
-          <View style={styles.navigationButtons}>
+          <View style={styles.headerActions}>
             {Platform.OS !== 'web' ? (
-              <TouchableOpacity style={styles.navigationButton} onPress={sendBroadcast}>
-                <Icon name="broadcast" size={32} />
-              </TouchableOpacity>
+              <Pressable
+                onPress={sendBroadcast}
+                hitSlop={8}
+                accessibilityLabel="Saada lähedalolijatele"
+                style={styles.headerButton}
+              >
+                <Icon name="broadcast" size={24} color={palette.brand.primary} />
+              </Pressable>
             ) : null}
-            <TouchableOpacity style={styles.navigationButton} onPress={() => toggleFavourite(slug)}>
-              <Icon name={song.bookmarked ? 'bookmark-remove' : 'bookmark-plus'} size={32} />
-            </TouchableOpacity>
+            <Pressable
+              onPress={() => toggleFavourite(slug)}
+              hitSlop={8}
+              accessibilityLabel={song.bookmarked ? 'Eemalda lemmikutest' : 'Lisa lemmikutesse'}
+              style={styles.headerButton}
+            >
+              <Icon
+                name={song.bookmarked ? 'heart' : 'heart-outline'}
+                size={24}
+                color={palette.brand.primary}
+              />
+            </Pressable>
           </View>
         ) : null,
     });
   }, [navigation, sendBroadcast, slug, song, toggleFavourite]);
 
-  const [fontsLoaded] = useFonts({ Poppins_500Medium, Poppins_600SemiBold, Inter_600SemiBold });
+  const [fontsLoaded] = useFonts({
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Poppins_500Medium,
+    Poppins_600SemiBold,
+  });
 
   const onLayoutRootView = useCallback(async () => {
     if (fontsLoaded) await SplashScreen.hideAsync();
@@ -97,166 +157,215 @@ const SongDetailScreen = ({ navigation, route }: SongDetailScreenProps) => {
   if (!song) {
     return (
       <View style={styles.notFoundContainer} onLayout={onLayoutRootView}>
-        <EmptyState title="Laulu ei leitud" message="See link ei vasta ühelegi laulikusse salvestatud laulule." />
+        <EmptyState
+          title="Laulu ei leitud"
+          message="See link ei vasta ühelegi laulikusse salvestatud laulule."
+        />
       </View>
     );
   }
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={styles.containerContent}
-      onLayout={onLayoutRootView}
-    >
-      <Text style={styles.title}>{song.title}</Text>
-      {song.author ? <Text style={styles.author}>{song.author}</Text> : null}
-      {song.chords ? (
-        <View style={styles.transposeControls}>
-          <TouchableOpacity
-            accessibilityLabel="Transpose down"
-            style={styles.transposeButton}
-            onPress={() => setTransposeSteps((steps) => normalizeTransposeSteps(steps - 1))}
-          >
-            <Icon name="minus" size={22} color="#16324F" />
-          </TouchableOpacity>
-          <View style={styles.transposeStatus}>
-            <Text style={styles.transposeLabel}>{transposeDisplayLabel}</Text>
-          </View>
-          <TouchableOpacity
-            accessibilityLabel="Reset transposition"
-            style={styles.transposeButton}
-            onPress={() => setTransposeSteps(0)}
-          >
-            <Icon name="restore" size={22} color="#16324F" />
-          </TouchableOpacity>
-          <TouchableOpacity
-            accessibilityLabel="Transpose up"
-            style={styles.transposeButton}
-            onPress={() => setTransposeSteps((steps) => normalizeTransposeSteps(steps + 1))}
-          >
-            <Icon name="plus" size={22} color="#16324F" />
-          </TouchableOpacity>
-        </View>
-      ) : null}
-      {song.chords ? (
-        <ScrollView
-          horizontal
-          style={styles.lyricsScroller}
-          contentContainerStyle={styles.lyricsScrollerContent}
-        >
-          <View>
-            {displayedLyricsLines.map((line, index) => (
-              <Text
-                // Lyrics can contain duplicate blank lines, so the index is the stable line identity here.
-                key={`${index}-${line}`}
-                style={[styles.chordLyrics, isChordLine(line) ? styles.chordLine : null]}
+    <View style={styles.container} onLayout={onLayoutRootView}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: spacing(8) + insets.bottom },
+        ]}
+      >
+        <Text style={styles.title}>{song.title}</Text>
+        {song.author ? <Text style={styles.author}>{song.author}</Text> : null}
+
+        {song.chords ? (
+          <GlassSurface intensity="regular" radius={radii.pill} style={styles.transposePill}>
+            <View style={styles.transposeInner}>
+              <Pressable
+                onPress={() => setTransposeSteps((s) => normalizeTransposeSteps(s - 1))}
+                hitSlop={8}
+                accessibilityLabel="Transponeeri allapoole"
+                style={styles.transposeButton}
               >
-                {line || ' '}
-              </Text>
-            ))}
+                <Icon name="minus" size={20} color={palette.brand.primary} />
+              </Pressable>
+              <Pressable
+                onPress={() => setTransposeSteps(0)}
+                hitSlop={8}
+                accessibilityLabel="Lähtesta transponeerimine"
+                style={styles.transposeKey}
+              >
+                <Text style={styles.transposeKeyLabel}>{transposeDisplayLabel}</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setTransposeSteps((s) => normalizeTransposeSteps(s + 1))}
+                hitSlop={8}
+                accessibilityLabel="Transponeeri ülespoole"
+                style={styles.transposeButton}
+              >
+                <Icon name="plus" size={20} color={palette.brand.primary} />
+              </Pressable>
+            </View>
+          </GlassSurface>
+        ) : null}
+
+        {song.chords ? (
+          <ScrollView
+            horizontal
+            style={styles.lyricsScroller}
+            contentContainerStyle={styles.lyricsScrollerContent}
+            showsHorizontalScrollIndicator={false}
+          >
+            <View>
+              {displayedLyricsLines.map((line, index) => (
+                <Text
+                  key={`${index}-${line}`}
+                  style={[styles.chordLyrics, isChordLine(line) ? styles.chordLine : null]}
+                >
+                  {line || ' '}
+                </Text>
+              ))}
+            </View>
+          </ScrollView>
+        ) : (
+          <Text style={styles.lyrics}>{displayedLyrics}</Text>
+        )}
+      </ScrollView>
+
+      {feedback ? (
+        <GlassSurface
+          intensity="thick"
+          radius={radii.lg}
+          style={[styles.toast, { bottom: insets.bottom + spacing(2) }]}
+        >
+          <View style={styles.toastInner}>
+            <Icon
+              name={feedback.kind === 'success' ? 'check-circle' : 'alert-circle'}
+              size={18}
+              color={
+                feedback.kind === 'success' ? palette.brand.primary : palette.text.secondary
+              }
+            />
+            <Text style={styles.toastText} numberOfLines={2}>
+              {feedback.message}
+            </Text>
           </View>
-        </ScrollView>
-      ) : (
-        <Text style={styles.lyrics}>{displayedLyrics}</Text>
-      )}
-    </ScrollView>
+        </GlassSurface>
+      ) : null}
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  navigationButtons: {
-    display: 'flex',
-    flexDirection: 'row',
-    gap: 4,
-  },
-  navigationButton: {
-    paddingHorizontal: 10,
-    color: '#16324F',
-  },
   container: {
-    paddingHorizontal: 32,
-    paddingVertical: 32,
     flex: 1,
-    display: 'flex',
-    flexDirection: 'column',
-    gap: 4,
-    backgroundColor: '#FFFFFF',
-  },
-  containerContent: {
-    paddingBottom: 96,
+    backgroundColor: palette.background.primary,
   },
   notFoundContainer: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: palette.background.primary,
   },
-  title: {
-    fontSize: 20,
-    fontFamily: 'Poppins_600SemiBold',
-    color: '#8E7CC3',
+  scroll: {
+    flex: 1,
   },
-  author: {
-    marginTop: 4,
-    fontSize: 12,
-    lineHeight: 17,
-    fontFamily: 'Inter_600SemiBold',
-    color: '#666666',
+  scrollContent: {
+    paddingHorizontal: spacing(3),
+    paddingTop: spacing(2),
   },
-  transposeControls: {
-    marginTop: 24,
-    display: 'flex',
+  headerButton: {
+    paddingHorizontal: spacing(0.75),
+    paddingVertical: spacing(0.5),
+  },
+  headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: spacing(0.5),
+  },
+  title: {
+    fontFamily: typography.title1.family,
+    fontSize: typography.title1.size,
+    lineHeight: typography.title1.lineHeight,
+    color: palette.brand.primary,
+  },
+  author: {
+    marginTop: spacing(0.5),
+    fontFamily: typography.subhead.family,
+    fontSize: typography.subhead.size,
+    lineHeight: typography.subhead.lineHeight,
+    color: palette.text.secondary,
+  },
+  transposePill: {
+    alignSelf: 'flex-start',
+    marginTop: spacing(2.5),
+  },
+  transposeInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing(0.5),
   },
   transposeButton: {
     width: 40,
     height: 40,
-    display: 'flex',
-    justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#D8DEE8',
-    borderRadius: 5,
-    backgroundColor: '#F2F5FA',
+    justifyContent: 'center',
   },
-  transposeStatus: {
-    minWidth: 112,
+  transposeKey: {
+    minWidth: 80,
     height: 40,
-    paddingHorizontal: 12,
-    display: 'flex',
-    justifyContent: 'center',
+    paddingHorizontal: spacing(1.5),
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#D8DEE8',
-    borderRadius: 5,
-    backgroundColor: '#FFFFFF',
+    justifyContent: 'center',
   },
-  transposeLabel: {
-    fontSize: 14,
-    lineHeight: 18,
-    fontFamily: 'Inter_600SemiBold',
-    color: '#16324F',
+  transposeKeyLabel: {
+    fontFamily: typography.title2.family,
+    fontSize: typography.title2.size,
+    lineHeight: typography.title2.lineHeight,
+    color: palette.text.primary,
   },
   lyricsScroller: {
-    marginTop: 24,
+    marginTop: spacing(3),
   },
   lyricsScrollerContent: {
-    paddingRight: 32,
+    paddingRight: spacing(4),
   },
   chordLyrics: {
     fontSize: 15,
-    lineHeight: 23,
+    lineHeight: 24,
     fontFamily: Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' }),
-    color: '#111111',
+    color: palette.text.primary,
   },
   chordLine: {
-    color: '#8E7CC3',
+    color: palette.brand.primary,
+    fontFamily: Platform.select({ ios: 'Menlo-Bold', android: 'monospace', default: 'monospace' }),
   },
   lyrics: {
-    marginTop: 32,
-    fontSize: 16,
-    lineHeight: 24,
+    marginTop: spacing(3),
     fontFamily: 'Poppins_500Medium',
+    fontSize: 17,
+    lineHeight: 28,
+    color: palette.text.primary,
+  },
+  toast: {
+    position: 'absolute',
+    left: spacing(2),
+    right: spacing(2),
+    shadowColor: '#1C1B22',
+    shadowOpacity: 0.12,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 8,
+  },
+  toastInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing(1.5),
+    padding: spacing(2),
+  },
+  toastText: {
+    flex: 1,
+    fontFamily: typography.body.family,
+    fontSize: typography.body.size,
+    lineHeight: typography.body.lineHeight,
+    color: palette.text.primary,
   },
 });
 

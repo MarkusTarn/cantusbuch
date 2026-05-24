@@ -1,5 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import { NavigationContainer } from '@react-navigation/native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { BroadcastProvider } from './src/features/broadcasts/BroadcastContext';
 import BroadcastToast from './src/features/broadcasts/BroadcastToast';
@@ -12,14 +13,16 @@ export default function App() {
   useNotificationRegistration();
 
   return (
-    <NavigationContainer linking={linking} ref={navigationRef}>
-      <SongProvider>
-        <BroadcastProvider>
-          <RootNavigator />
-          <BroadcastToast />
-          <StatusBar style="auto" />
-        </BroadcastProvider>
-      </SongProvider>
-    </NavigationContainer>
+    <SafeAreaProvider>
+      <NavigationContainer linking={linking} ref={navigationRef}>
+        <SongProvider>
+          <BroadcastProvider>
+            <RootNavigator />
+            <BroadcastToast />
+            <StatusBar style="dark" />
+          </BroadcastProvider>
+        </SongProvider>
+      </NavigationContainer>
+    </SafeAreaProvider>
   );
 }
