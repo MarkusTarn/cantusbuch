@@ -107,7 +107,11 @@ const SongDetailScreen = ({ navigation, route }: SongDetailScreenProps) => {
           accessibilityLabel="Tagasi"
           style={styles.headerButton}
         >
-          <Icon name="chevron-left" size={28} color={palette.text.primary} />
+          <Icon
+            name={Platform.OS === 'ios' ? 'chevron-left' : 'arrow-left'}
+            size={28}
+            color={palette.text.primary}
+          />
         </Pressable>
       ),
       headerRight: () =>

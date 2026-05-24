@@ -76,17 +76,28 @@ const SongListScreen = ({ navigation }: SongListScreenProps) => {
     [songs, search, filter],
   );
 
+  const isSearching = search.trim().length > 0;
+
   const sections = useMemo<Section[]>(() => {
-    if (filter !== 'kõik') {
+    if (filter !== 'kõik' || isSearching) {
       return [{ category: null, data: filteredSongs }];
     }
     return CATEGORY_ORDER.map<Section>((category) => ({
       category,
       data: filteredSongs.filter((song) => song.category === category),
     })).filter((section) => section.data.length > 0);
-  }, [filteredSongs, filter]);
+  }, [filteredSongs, filter, isSearching]);
 
   const resultLabel = filteredSongs.length === 1 ? 'laul' : 'laulu';
+
+  const emptyMessage = (() => {
+    const hasSearch = search.trim().length > 0;
+    const hasCategoryFilter = filter !== 'kõik';
+    if (hasSearch && hasCategoryFilter) return 'Muuda otsingut või vali teine kategooria.';
+    if (hasSearch) return 'Muuda otsingut.';
+    if (hasCategoryFilter) return 'Vali teine kategooria.';
+    return undefined;
+  })();
 
   if (!fontsLoaded) return null;
 
@@ -166,14 +177,9 @@ const SongListScreen = ({ navigation }: SongListScreenProps) => {
             </View>
           ) : null
         }
-        stickySectionHeadersEnabled={filter === 'kõik'}
+        stickySectionHeadersEnabled={filter === 'kõik' && !isSearching}
         ListHeaderComponent={ListHeader}
-        ListEmptyComponent={
-          <EmptyState
-            title="Laule ei leitud"
-            message="Muuda otsingut või vali teine kategooria."
-          />
-        }
+        ListEmptyComponent={<EmptyState title="Laule ei leitud" message={emptyMessage} />}
         contentContainerStyle={{ paddingBottom: spacing(4) + insets.bottom }}
         keyboardShouldPersistTaps="handled"
       />

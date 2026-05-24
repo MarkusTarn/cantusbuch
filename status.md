@@ -1,12 +1,14 @@
 # Cantusbuch Project Status
 
-Last reviewed: 2026-05-15
+Last reviewed: 2026-05-25
 
 ## Summary
 
 Cantusbuch is an Expo / React Native songbook app. It loads a static song catalog from `assets/songs.json`, shows searchable and filterable song lists, opens individual song detail pages, and stores favourites locally with AsyncStorage.
 
 The project has now been upgraded from Expo SDK 48 to Expo SDK 55 using the managed Expo/CNG workflow. Expo Doctor passes, the web bundle compiles, and the app renders locally on web. Nearby song broadcast now has a local native Expo module implementation for foreground same-network delivery.
+
+A design refresh has landed: the UI has been migrated to an iOS 26 Liquid Glass language with a token-driven theme, glass surfaces, glass filter chips, single-line song rows, section-grouped lists, and an in-app glass toast replacing native alerts.
 
 ## Current Stack
 
@@ -40,7 +42,9 @@ The project has now been upgraded from Expo SDK 48 to Expo SDK 55 using the mana
 - Chord metadata detection in data; 152 songs have `chords: true`.
 - Chord songs render in a transposable monospace chord-sheet view.
 - Icons for songs with chords and favourites through `@expo/vector-icons`.
-- Static theme hook with AsyncStorage-backed settings support.
+- Token-driven theme exposed via `useTheme` returning static `src/theme/tokens.ts` palette / typography / spacing / radii / shadows. The previous AsyncStorage-backed theme persistence has been removed.
+- Liquid Glass design system: `<GlassSurface>` primitive over `expo-blur` with Reduce Transparency / web opaque fallback; `<FilterChip>` for category and behavioral filters; in-app glass toast replacing `Alert.alert` for broadcast confirmation.
+- Section-grouped song list (sticky headers) when the "Kõik" filter is active; flat list for any specific filter.
 - Scraper script for pulling song data from `https://sakala.ee/lauluraamat`.
 - Basic React Navigation stack:
   - `Cantusbuch`
@@ -84,6 +88,26 @@ The project has now been upgraded from Expo SDK 48 to Expo SDK 55 using the mana
 - Added empty-state handling for song list filters with no matches.
 - Added a not-found state for unknown song slugs.
 
+## Design Refresh — iOS 26 Liquid Glass
+
+- Replaced the ad-hoc theme with a token-driven system in `src/theme/tokens.ts`: palette, typography (display / title / body / subhead / caption / chip), spacing, radii, shadow, glass material tokens.
+- Rewrote `useTheme` to return the static tokens; removed the AsyncStorage-backed mutable theme path (no settings UI consumed it).
+- New light-mode palette: background `#FAFAF8`, elevated `#FFFFFF`, brand purple `#7C5BC9`. Dropped Solarized (`#586E75`) and the prior `#E5E5E5` background entirely.
+- Added `expo-blur` and `expo-linear-gradient` and rebuilt the iOS dev client to link the native modules.
+- Built `<GlassSurface>` primitive on `expo-blur` with intensity tiers (thin / regular / thick), a hairline border, and a Reduce Transparency / web opaque fallback.
+- Built `<FilterChip>` and used it to replace the iOS `ActionSheetIOS` category picker, the Android `Picker`, and the standalone favourites heart toggle. Chips render as glass pills with a brand-tinted selected state and a soft drop shadow that extends below the row.
+- Chip ordering: `Kõik · Lemmikud · Akordidega` lead, then content categories (`Ametlikud · Hümnid · Eestikeelsed · Võõrkeelsed · Jõulu`).
+- `SongListScreen` overhauled: large "Cantusbuch" wordmark in Poppins SemiBold; glass search capsule with iOS-native behavior (`returnKeyType="search"`, `clearButtonMode="while-editing"`, no autocorrect); horizontal scrollable chip row; result count (`{n} laulu`); active broadcast list inline; sticky section headers when the "Kõik" filter is active.
+- `SongRow` rebuilt as a single-line card: title + optional chord chip + optional bookmark heart. A leading category badge was prototyped and removed as redundant noise against the section headers.
+- `SongDetailScreen` updated: brand purple unified at `#7C5BC9`; bookmark icon switched to heart to match the list; glass-pill transpose control replaces the three loose grey buttons; lyrics typography refined.
+- `Alert.alert` for broadcast send / failure replaced with an in-app glass toast that auto-dismisses after 2.4 s.
+- `BroadcastToast` and `ActiveBroadcastList` rebuilt on `<GlassSurface>` with Estonian copy ("Saadetud laul" / "Lähedal pakutavad laulud" / "Ava" / "Sulge").
+- `EmptyState` migrated to the new tokens.
+- App root wrapped in `<SafeAreaProvider>`; `StatusBar` set to `style="dark"` for the warm off-white background.
+- Data hygiene: stripped leading/trailing whitespace from 3 song titles in `assets/songs.json`. `korp!` lowercase preserved verbatim per official branding (see [sakala.ee/lauluraamat](https://sakala.ee/lauluraamat)).
+- Removed `CategoryBadge` and the unused gradient/icon fields on `CategoryMeta` after the badge-removal decision.
+- Removed dead `src/features/songs/songCategories.ts` (only consumed by the deleted iOS picker / Android `Picker` flow).
+
 ## Still In Development / Incomplete
 
 - Notification behavior is still experimental:
@@ -91,7 +115,9 @@ The project has now been upgraded from Expo SDK 48 to Expo SDK 55 using the mana
   - There is no remote push backend.
   - Physical iOS/Android broadcast delivery still needs real-device testing with development builds.
 - Nearby broadcast v1 uses same Wi-Fi/hotspot UDP broadcast while the app is open. Peer-to-peer Bluetooth/proximity without shared network is not implemented yet.
-- `useTheme` can persist theme settings, but there is no UI to edit settings.
+- `useTheme` now returns static design tokens; AsyncStorage-backed theme persistence was removed in the design refresh. No settings screen exists.
+- Dark mode is not yet implemented. Tokens are structured so a dark palette can be added later as a second token map.
+- iOS Push Notifications capability has been stripped from `ios/cantusbuch/cantusbuch.entitlements` to allow free-tier Apple ID signing for on-device dev builds. If `expo prebuild` is re-run, the `expo-notifications` plugin will re-add the entitlement and signing will need either the entitlement stripped again or a paid Apple Developer account with Push enabled on the App ID.
 - `scraper.js` writes `songs.json` at the repo root, while the app reads `assets/songs.json`.
 - No formatter or CI scripts are configured. Prettier and Biome are intentionally not configured.
 
@@ -155,9 +181,9 @@ Recommended target:
 │   └── images...
 ├── src/
 │   ├── components/
-│   │   ├── IconButton.tsx
 │   │   ├── EmptyState.tsx
-│   │   └── SearchInput.tsx
+│   │   ├── FilterChip.tsx
+│   │   └── GlassSurface.tsx
 │   ├── features/
 │   │   ├── broadcasts/
 │   │   │   ├── ActiveBroadcastList.tsx
@@ -169,8 +195,9 @@ Recommended target:
 │   │   └── songs/
 │   │       ├── SongListScreen.tsx
 │   │       ├── SongDetailScreen.tsx
+│   │       ├── SongRow.tsx
+│   │       ├── categoryMeta.ts
 │   │       ├── chords.ts
-│   │       ├── songCategories.ts
 │   │       ├── songFilters.ts
 │   │       ├── songTypes.ts
 │   │       └── useSongs.ts
@@ -180,7 +207,7 @@ Recommended target:
 │   ├── notifications/
 │   │   └── notifications.ts
 │   ├── theme/
-│   │   ├── theme.ts
+│   │   ├── tokens.ts
 │   │   └── useTheme.ts
 │   └── storage/
 │       └── keys.ts
@@ -364,8 +391,8 @@ Status legend: `Done`, `Ready`, `Blocked`, `Later`.
 | --- | --- | --- |
 | Ready | Clean remaining commented/debug code. | App source has no obsolete commented blocks or development-only logs. |
 | Ready | Improve web layout polish. | The web view no longer stretches mobile UI awkwardly across desktop width. |
-| Ready | Confirm picker behavior per platform. | Category picker works on web, Android, and iOS without warnings. |
-| Ready | Add basic accessibility labels. | Search, favourite toggle, category picker, and song action buttons have useful labels. |
+| Done | Confirm picker behavior per platform. | The `ActionSheetIOS` / Android `Picker` flow was replaced with `<FilterChip>`s in the design refresh, removing the per-platform divergence. |
+| Done | Add basic accessibility labels. | `SongRow`, `FilterChip`, header back/broadcast/bookmark buttons, search clear button, and transpose controls have `accessibilityLabel` and/or `accessibilityRole`/`accessibilityState`. Further passes will follow as components are touched. |
 
 ### Release Readiness
 
