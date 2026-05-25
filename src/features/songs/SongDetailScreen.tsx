@@ -34,6 +34,7 @@ type SongDetailScreenProps = NativeStackScreenProps<RootStackParamList, 'Song'>;
 type Feedback = { kind: 'success' | 'error'; message: string };
 
 const TOAST_VISIBLE_MS = 2400;
+const AUTO_SCROLL_SPEED_PX_PER_SECOND = 8.5;
 
 const SongDetailScreen = ({ navigation, route }: SongDetailScreenProps) => {
   const { getSongData, toggleFavourite } = useSongs();
@@ -42,16 +43,40 @@ const SongDetailScreen = ({ navigation, route }: SongDetailScreenProps) => {
   const song = getSongData(slug);
   const [transposeSteps, setTransposeSteps] = useState(0);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [isAutoScrolling, setIsAutoScrolling] = useState(false);
   const insets = useSafeAreaInsets();
   const feedbackTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scrollRef = useRef<ScrollView | null>(null);
+  const autoScrollFrameRef = useRef<number | null>(null);
+  const autoScrollLastFrameTimeRef = useRef<number | null>(null);
+  const scrollOffsetRef = useRef(0);
+  const autoScrollTargetOffsetRef = useRef(0);
+  const scrollContentHeightRef = useRef(0);
+  const scrollViewportHeightRef = useRef(0);
+  const isUserControllingScrollRef = useRef(false);
+
+  const stopAutoScroll = useCallback(() => {
+    setIsAutoScrolling(false);
+    autoScrollTargetOffsetRef.current = scrollOffsetRef.current;
+    autoScrollLastFrameTimeRef.current = null;
+    isUserControllingScrollRef.current = false;
+    if (autoScrollFrameRef.current !== null) {
+      cancelAnimationFrame(autoScrollFrameRef.current);
+      autoScrollFrameRef.current = null;
+    }
+  }, []);
 
   useEffect(() => {
     setTransposeSteps(0);
-  }, [slug]);
+    stopAutoScroll();
+    scrollOffsetRef.current = 0;
+    autoScrollTargetOffsetRef.current = 0;
+  }, [slug, stopAutoScroll]);
 
   useEffect(() => {
     return () => {
       if (feedbackTimeoutRef.current) clearTimeout(feedbackTimeoutRef.current);
+      if (autoScrollFrameRef.current !== null) cancelAnimationFrame(autoScrollFrameRef.current);
     };
   }, []);
 
@@ -94,6 +119,68 @@ const SongDetailScreen = ({ navigation, route }: SongDetailScreenProps) => {
     );
   }, [broadcastSong, showFeedback, slug, song, transportError]);
 
+  const startAutoScroll = useCallback(() => {
+    if (autoScrollFrameRef.current !== null) return;
+
+    setIsAutoScrolling(true);
+    isUserControllingScrollRef.current = false;
+    autoScrollTargetOffsetRef.current = scrollOffsetRef.current;
+    const scrollNextFrame = (timestamp: number) => {
+      if (isUserControllingScrollRef.current) {
+        autoScrollTargetOffsetRef.current = scrollOffsetRef.current;
+        autoScrollLastFrameTimeRef.current = null;
+        autoScrollFrameRef.current = requestAnimationFrame(scrollNextFrame);
+        return;
+      }
+
+      const maxOffset = Math.max(
+        scrollContentHeightRef.current - scrollViewportHeightRef.current,
+        0,
+      );
+
+      if (autoScrollTargetOffsetRef.current >= maxOffset) {
+        stopAutoScroll();
+        return;
+      }
+
+      const lastTimestamp = autoScrollLastFrameTimeRef.current ?? timestamp;
+      const elapsedMs = timestamp - lastTimestamp;
+      autoScrollLastFrameTimeRef.current = timestamp;
+
+      const nextOffset = Math.min(
+        autoScrollTargetOffsetRef.current +
+          (AUTO_SCROLL_SPEED_PX_PER_SECOND * elapsedMs) / 1000,
+        maxOffset,
+      );
+      autoScrollTargetOffsetRef.current = nextOffset;
+      scrollRef.current?.scrollTo({ y: nextOffset, animated: false });
+      autoScrollFrameRef.current = requestAnimationFrame(scrollNextFrame);
+    };
+
+    autoScrollFrameRef.current = requestAnimationFrame(scrollNextFrame);
+  }, [stopAutoScroll]);
+
+  const holdAutoScrollForUserScroll = useCallback(() => {
+    isUserControllingScrollRef.current = true;
+    autoScrollTargetOffsetRef.current = scrollOffsetRef.current;
+    autoScrollLastFrameTimeRef.current = null;
+  }, []);
+
+  const resumeAutoScrollAfterUserScroll = useCallback(() => {
+    isUserControllingScrollRef.current = false;
+    autoScrollTargetOffsetRef.current = scrollOffsetRef.current;
+    autoScrollLastFrameTimeRef.current = null;
+  }, []);
+
+  const toggleAutoScroll = useCallback(() => {
+    if (isAutoScrolling) {
+      stopAutoScroll();
+      return;
+    }
+
+    startAutoScroll();
+  }, [isAutoScrolling, startAutoScroll, stopAutoScroll]);
+
   useLayoutEffect(() => {
     navigation.setOptions({
       title: '',
@@ -117,6 +204,20 @@ const SongDetailScreen = ({ navigation, route }: SongDetailScreenProps) => {
       headerRight: () =>
         song ? (
           <View style={styles.headerActions}>
+            <Pressable
+              onPress={toggleAutoScroll}
+              hitSlop={8}
+              accessibilityLabel={isAutoScrolling ? 'Peata automaatne kerimine' : 'Käivita automaatne kerimine'}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isAutoScrolling }}
+              style={styles.headerButton}
+            >
+              <Icon
+                name={isAutoScrolling ? 'pause' : 'play'}
+                size={24}
+                color={palette.brand.primary}
+              />
+            </Pressable>
             {Platform.OS !== 'web' ? (
               <Pressable
                 onPress={sendBroadcast}
@@ -142,7 +243,7 @@ const SongDetailScreen = ({ navigation, route }: SongDetailScreenProps) => {
           </View>
         ) : null,
     });
-  }, [navigation, sendBroadcast, slug, song, toggleFavourite]);
+  }, [isAutoScrolling, navigation, sendBroadcast, slug, song, toggleAutoScroll, toggleFavourite]);
 
   const [fontsLoaded] = useFonts({
     Inter_400Regular,
@@ -172,11 +273,27 @@ const SongDetailScreen = ({ navigation, route }: SongDetailScreenProps) => {
   return (
     <View style={styles.container} onLayout={onLayoutRootView}>
       <ScrollView
+        ref={scrollRef}
         style={styles.scroll}
         contentContainerStyle={[
           styles.scrollContent,
           { paddingBottom: spacing(8) + insets.bottom },
         ]}
+        onContentSizeChange={(_, height) => {
+          scrollContentHeightRef.current = height;
+        }}
+        onLayout={(event) => {
+          scrollViewportHeightRef.current = event.nativeEvent.layout.height;
+        }}
+        onScroll={(event) => {
+          scrollOffsetRef.current = event.nativeEvent.contentOffset.y;
+          if (autoScrollFrameRef.current === null || isUserControllingScrollRef.current) {
+            autoScrollTargetOffsetRef.current = event.nativeEvent.contentOffset.y;
+          }
+        }}
+        onScrollBeginDrag={holdAutoScrollForUserScroll}
+        onScrollEndDrag={resumeAutoScrollAfterUserScroll}
+        scrollEventThrottle={16}
       >
         <Text style={styles.title}>{song.title}</Text>
         {song.author ? <Text style={styles.author}>{song.author}</Text> : null}
